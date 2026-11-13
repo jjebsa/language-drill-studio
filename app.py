@@ -30,7 +30,17 @@ if not supabase:
     st.error("⚠️ Supabase credentials missing! Please configure `SUPABASE_URL` and `SUPABASE_KEY` in Streamlit Secrets.")
     st.stop()
 
+# --- VOICE MAPPING CONFIGURATION ---
+VOICE_MAPPING = {
+    "🇪🇸 Spain (Male - Álvaro)": "es-ES-AlvaroNeural",
+    "🇪🇸 Spain (Female - Elvira)": "es-ES-ElviraNeural",
+    "🇲🇽 Mexico (Female - Dalia)": "es-MX-DaliaNeural",
+    "🇲🇽 Mexico (Male - Jorge)": "es-MX-JorgeNeural"
+}
+
 # --- INITIALIZE SESSION STATE & PERSISTENT DEFAULTS ---
+if "setting_voice" not in st.session_state:
+    st.session_state["setting_voice"] = "🇪🇸 Spain (Male - Álvaro)"
 if "setting_speed" not in st.session_state:
     st.session_state["setting_speed"] = "Normal"
 if "setting_reps" not in st.session_state:
@@ -84,25 +94,37 @@ def inject_drill_helpers(is_active):
     if is_active:
         wake_lock_js = """
         <script>
-        let wakeLock = null;
-        async function requestWakeLock() {
+        async function initWakeLock() {
             try {
-                if ('wakeLock' in navigator) {
-                    wakeLock = await navigator.wakeLock.request('screen');
+                if ('wakeLock' in navigator && !window.appWakeLock) {
+                    window.appWakeLock = await navigator.wakeLock.request('screen');
+                    window.appWakeLock.addEventListener('release', () => {
+                        window.appWakeLock = null;
+                    });
                 }
             } catch (err) {
-                console.log(err);
+                console.log("Wake Lock error:", err);
             }
         }
-        requestWakeLock();
+        initWakeLock();
+        
+        document.addEventListener('visibilitychange', async () => {
+            if (document.visibilityState === 'visible' && !window.appWakeLock) {
+                try {
+                    window.appWakeLock = await navigator.wakeLock.request('screen');
+                } catch (err) {}
+            }
+        });
         </script>
         """
         st.markdown(wake_lock_js, unsafe_allow_html=True)
     else:
         release_js = """
         <script>
-        if (typeof wakeLock !== 'undefined' && wakeLock !== null) {
-            wakeLock.release().then(() => { wakeLock = null; });
+        if (typeof window.appWakeLock !== 'undefined' && window.appWakeLock !== null) {
+            window.appWakeLock.release().then(() => { 
+                window.appWakeLock = null; 
+            });
         }
         </script>
         """
@@ -130,6 +152,7 @@ tab_practice, tab_upload, tab_paste = st.tabs([
     "📁 Upload File",
     "✍️ Type / Paste"
 ])
+
 # ==========================================
 # TAB 1: PRACTICE STUDIO & LIBRARY
 # ==========================================
@@ -165,7 +188,6 @@ with tab_practice:
 
         if selected_deck:
             try:
-                # Fetch explicitly ordered by line_order (using Python's capitalized False)
                 phrases_res = supabase.table("phrases").select("*").eq("deck_name", selected_deck).order("line_order", desc=False).execute()
                 phrases_data = phrases_res.data if phrases_res.data else []
             except Exception as e:
@@ -216,22 +238,30 @@ with tab_practice:
                     confirm_delete_dialog(selected_deck)
 
             # --- SETTINGS EXPANDER ---
-            with st.expander("⚙️ SETTINGS: Voice Speed, Repetions per Pair, Pause Between Pairs, Show Translation, Select Recall Mode", expanded=False):
-                c1, c2, c3, c4 = st.columns(4)
-                with c1:
+            with st.expander("⚙️ SETTINGS: Voice Selection, Speed, Repetitions, Pause, Translation, Recall Mode", expanded=False):
+                vc1, vc2 = st.columns(2)
+                with vc1:
+                    voice_choice = st.selectbox(
+                        "Voice Accent & Speaker", 
+                        list(VOICE_MAPPING.keys()), 
+                        key="setting_voice"
+                    )
+                with vc2:
                     speed_choice = st.selectbox(
                         "Speed", 
                         ["Normal", "Slow", "Slower", "Slowest", "Faster"], 
                         key="setting_speed"
                     )
-                with c2:
+                
+                c1, c2, c3, c4 = st.columns(4)
+                with c1:
                     repetitions = st.number_input(
                         "Reps", 
                         min_value=1, 
                         max_value=5, 
                         key="setting_reps"
                     )
-                with c3:
+                with c2:
                     pause_duration = st.number_input(
                         "Pause (s)", 
                         min_value=1.0, 
@@ -239,16 +269,18 @@ with tab_practice:
                         step=0.5, 
                         key="setting_pause"
                     )
-                with c4:
+                with c3:
                     reverse_recall = st.checkbox(
                         "Reverse Language", 
                         key="setting_reverse"
                     )
+                with c4:
                     show_translation = st.checkbox(
                         "Show Translation Off/On", 
                         key="setting_show_trans"
                     )
 
+            selected_voice = VOICE_MAPPING[st.session_state["setting_voice"]]
             speed_choice = st.session_state["setting_speed"]
             repetitions = st.session_state["setting_reps"]
             pause_duration = st.session_state["setting_pause"]
@@ -305,7 +337,6 @@ with tab_practice:
                                 st.session_state["current_phrase_idx"] += 1
                                 st.rerun()
 
-            
             col_p1, col_p2, col_p3 = st.columns([2, 2, 2])
             with col_p1:
                 if st.button("▶️ Start / Restart", type="primary", use_container_width=True, key="start_drill_btn"):
@@ -334,7 +365,7 @@ with tab_practice:
                     p = phrases_data[curr_idx]
                     target = p.get("spanish", "")
                     
-                    audio_bytes = get_audio_bytes(target, rate_str=selected_rate)
+                    audio_bytes = get_audio_bytes(target, voice=selected_voice, rate_str=selected_rate)
                     if audio_bytes:
                         audio_duration = len(audio_bytes) / 6000.0
                         thinking_time = (pause_duration * 0.5) if reverse_recall else 0
@@ -360,7 +391,6 @@ with tab_practice:
                         st.success("🎉 Drill completed!")
                         st.rerun()
 
-                        
             with st.expander(f"📋 Click to view Phrase List and play Individual Phrases ({len(phrases_data)} items)"):
                 for idx, p in enumerate(phrases_data, 1):
                     target = p.get("spanish", "")
@@ -377,7 +407,7 @@ with tab_practice:
                         st.markdown(display_str)
                     with row_cols[1]:
                         if st.button("▶", key=f"play_single_{idx}"):
-                            audio_data = get_audio_bytes(target, rate_str=selected_rate)
+                            audio_data = get_audio_bytes(target, voice=selected_voice, rate_str=selected_rate)
                             if audio_data:
                                 play_audio_silently(audio_data)
 
