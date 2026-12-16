@@ -265,7 +265,7 @@ with tab_practice:
                     pause_duration = st.number_input(
                         "Pause (s)", 
                         min_value=1.0, 
-                        max_value=10.0, 
+                        max_value=20.0, 
                         step=0.5, 
                         key="setting_pause"
                     )
