@@ -358,8 +358,8 @@ with tab_practice:
                      <div style="color: #ffffff; font-size: 1.15rem; font-weight: 600; line-height: 1.3; margin-bottom: 8px;">{main_text}{status_badge}</div>
                      <div style="color: #8b949e; font-size: 0.9rem; font-weight: 400; margin: 0;">{sub_text}</div>
                      {notes_html}
-                 </div>
-             </div>
+</div>
+</div>
              """, unsafe_allow_html=True)
               
                     inject_drill_helpers(st.session_state["drill_active"])
