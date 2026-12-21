@@ -359,7 +359,7 @@ with tab_practice:
                             <div style="color: #8b949e; font-size: 0.9rem; font-weight: 400; margin: 0;">{sub_text}</div>
                             {notes_html}
                         </div>
-                    </div>
+                    
                     """, unsafe_allow_html=True)
 
                     inject_drill_helpers(st.session_state["drill_active"])
