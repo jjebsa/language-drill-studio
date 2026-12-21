@@ -352,15 +352,15 @@ with tab_practice:
                     border_color = "#ffc107" if st.session_state["drill_paused"] else "#30363d"
                     status_badge = " <span style='color:#ffc107; font-size:0.8rem;'>(PAUSED)</span>" if st.session_state["drill_paused"] else ""
     
-              st.markdown(f"""
-  <div style="min-height: 190px; display: flex; align-items: center; justify-content: center; background-color: #0d1117; border-radius: 8px; border: 1px solid {border_color}; margin: 5px 0; padding: 12px 16px;">
-      <div style="text-align: center; width: 100%;">
-          <div style="color: #ffffff; font-size: 1.15rem; font-weight: 600; line-height: 1.3; margin-bottom: 8px;">{main_text}{status_badge}</div>
-          <div style="color: #8b949e; font-size: 0.9rem; font-weight: 400; margin: 0;">{sub_text}</div>
-          {notes_html}
-      </div>
-  </div>
-  """, unsafe_allow_html=True)
+                         st.markdown(f"""
+             <div style="min-height: 190px; display: flex; align-items: center; justify-content: center; background-color: #0d1117; border-radius: 8px; border: 1px solid {border_color}; margin: 5px 0; padding: 12px 16px;">
+                 <div style="text-align: center; width: 100%;">
+                     <div style="color: #ffffff; font-size: 1.15rem; font-weight: 600; line-height: 1.3; margin-bottom: 8px;">{main_text}{status_badge}</div>
+                     <div style="color: #8b949e; font-size: 0.9rem; font-weight: 400; margin: 0;">{sub_text}</div>
+                     {notes_html}
+                 </div>
+             </div>
+             """, unsafe_allow_html=True)
               
                     inject_drill_helpers(st.session_state["drill_active"])
 
